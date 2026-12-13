@@ -6,3 +6,9 @@ __pycache__/
 node_modules/
 .next/
 *.db
+# hackathon submission artifacts stay out of version control (per AGENTS.md)
+/hackathon/output.csv
+/hackathon/*.zip
+/hackathon/log.txt
+/hackathon/agent-trace/
+/hackathon/solution/traces/

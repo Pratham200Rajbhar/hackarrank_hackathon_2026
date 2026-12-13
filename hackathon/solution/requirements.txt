@@ -1,0 +1,3 @@
+# The agent and the evaluator use only the Python standard library (3.10+).
+# Optional, for running the unit checks:
+pytest>=7
