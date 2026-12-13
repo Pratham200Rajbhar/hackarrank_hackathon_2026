@@ -33,6 +33,9 @@ def run(requests_csv, out_csv, trace_path=None, usage_path=None):
                                      "shared_cap": plan.get("shared") and plan["shared"][1],
                                      "options": plan["trace"].get("options_info") and plan["trace"]["options_info"].get("chosen"),
                                      "block": plan["trace"].get("block_info")}})
+    if os.environ.get("LLM_POLISH") == "1":
+        from agent.llm import polish_all
+        print("LLM polish:", polish_all(rows, usage))
     with open(out_csv, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLS, lineterminator="\n"); w.writeheader(); w.writerows(rows)
     if trace_path:

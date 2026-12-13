@@ -4,7 +4,7 @@ import datetime
 
 
 class Usage:
-    PRICES = {}  # model -> (usd per 1M input tokens, usd per 1M output tokens)
+    PRICES = {"gemini-3.5-flash-lite": (0.10, 0.40)}  # ESTIMATE - verify against current Google pricing  # model -> (usd per 1M input tokens, usd per 1M output tokens)
 
     def __init__(self):
         self.calls = []
