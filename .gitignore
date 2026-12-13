@@ -1,8 +1,15 @@
 __pycache__/
 .pytest_cache/
+*.pyc
 .env
+.venv/
+node_modules/
+.next/
+*.db
+# hackathon submission artifacts stay out of version control
 output.csv
 *.zip
 agent-trace/
 log.txt
-code/traces/
+adapters/hackathon/traces/
+dataset/
