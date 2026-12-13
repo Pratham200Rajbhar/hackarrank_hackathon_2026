@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+.env
+output.csv
+*.zip
+agent-trace/
+log.txt
+code/traces/
