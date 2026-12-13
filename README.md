@@ -35,7 +35,6 @@ backend/
   tests/            unit tests for services + API tests
   requirements.txt
 frontend/         Next.js UI (plain CSS), proxies /api to the backend
-examples/         sample CSV
 hackathon/        HackerRank Orchestrate Dec 2026 entry: rules, problem statement, dataset, solution (separate from the product)
 docs/             design notes
 ```

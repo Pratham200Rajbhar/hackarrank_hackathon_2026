@@ -1,7 +1,6 @@
 """Risk analysis: what could make the plan wrong, in plain words."""
 from __future__ import annotations
 import math
-from fractions import Fraction
 
 
 def wilson(bad, total, z=1.96):

@@ -1,9 +1,8 @@
 """Case planner: evidence -> decision -> structured plan (deterministic core)."""
-import math, re, json
-from datetime import date
+import math, re
 from fractions import Fraction
-from .engine import build_placements, meets, allocate, rnd, OPS
-from .parse import parse_request_text, parse_test_terms, result_date
+from .engine import build_placements, meets
+from .parse import parse_request_text
 
 CITY_FIX = {}
 

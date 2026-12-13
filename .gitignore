@@ -12,3 +12,4 @@ node_modules/
 /hackathon/log.txt
 /hackathon/agent-trace/
 /hackathon/solution/traces/
+next-env.d.ts

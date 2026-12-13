@@ -1,5 +1,5 @@
 """Evidence tools: every access is logged to a trace so the evaluator can audit retrieval."""
-import csv, os, re, sqlite3, json
+import csv, os, re, sqlite3
 from collections import defaultdict
 
 csv.field_size_limit(10**9)

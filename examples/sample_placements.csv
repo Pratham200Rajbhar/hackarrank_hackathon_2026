@@ -1,7 +1,0 @@
-name,group,spend,outcomes,guardrail_bad,guardrail_total,max_spend,group_cap,eligible
-Spring promo video,US,1200,150,9,300,800,1000,yes
-Spring promo static,US,900,60,2,120,500,1000,yes
-Spring promo video,UK,700,35,3,70,600,,yes
-Brand search,US,1500,100,4,250,400,1000,yes
-Retargeting banner,UK,400,50,,,300,,yes
-Influencer clip,DE,500,20,1,40,300,,no

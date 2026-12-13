@@ -74,7 +74,7 @@ def make_plan(placements: list[Placement], s: Settings) -> Plan:
     errs = validate(placements, s)
     if errs: raise ValueError("; ".join(errs))
     plan = Plan(settings={"budget": float(s.budget), "objective": s.objective, "guardrail": None if s.guardrail_pct is None else f"{s.guardrail_op} {s.guardrail_pct}%"})
-    ok, by_name = [], {}
+    ok = []
     for p in placements:
         why = exclusion_reason(p, s)
         if why is None and s.objective == "net_value" and not net_value_ok(p, s):

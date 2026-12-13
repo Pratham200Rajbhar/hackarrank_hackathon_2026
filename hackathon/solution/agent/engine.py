@@ -1,5 +1,4 @@
 """Deterministic metrics + allocation engine (no LLM)."""
-import math, re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from fractions import Fraction

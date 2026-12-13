@@ -4,7 +4,7 @@ import json, re
 from decimal import Decimal
 from app.services import llm
 from app.services.allocator import exclusion_reason, fr, net_value_ok
-from app.domain.models import Placement, Settings
+from app.domain.models import Settings
 
 SYSTEM = ("You are a careful marketing budget analyst. You get a budget, an objective, and a table of placements built from the "
           "user's own data. Propose how to split the budget. Rules: total must not exceed the budget; never exceed a placement's "

@@ -1,10 +1,10 @@
 """Turn a decision into the 8 output columns."""
 import json, math, re
-from datetime import date, timedelta
+from datetime import date
 from fractions import Fraction
 from .engine import meets, rnd, OPS
 from .parse import parse_test_terms, result_date
-from .plan import fmt_ms, sc_name
+from .plan import fmt_ms
 
 J = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
 MNAME = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]

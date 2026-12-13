@@ -1,5 +1,4 @@
 """Peer / reference-extract comparability assessment (deterministic)."""
-import re
 from .writer import first_sentence, nice, rnd
 
 
