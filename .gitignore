@@ -9,7 +9,6 @@ node_modules/
 # hackathon submission artifacts stay out of version control (per AGENTS.md)
 /hackathon/output.csv
 /hackathon/*.zip
-/hackathon/log.txt
 /hackathon/agent-trace/
 /hackathon/code/traces/
 /hackathon/code/evaluation/evaluation.md
