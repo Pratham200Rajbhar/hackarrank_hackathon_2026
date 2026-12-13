@@ -12,8 +12,8 @@ Upload your own campaign results, set a budget and a safety limit, and get a bud
 ## Quick start
 ```bash
 make install
-GEMINI_API_KEY=...   make api      # optional key; http://localhost:8000
-make web                            # http://localhost:3000
+GEMINI_API_KEY=... make backend    # optional key; API on http://localhost:8000
+make frontend                      # UI on http://localhost:3000
 make test
 ```
 Open http://localhost:3000, click **New analysis**, then **Load sample** to try it, or upload your own CSV.
@@ -23,11 +23,13 @@ Open http://localhost:3000, click **New analysis**, then **Load sample** to try 
 
 ## Layout
 ```
-packages/core      budgetagent: models, allocator, risk analysis, CSV import, Gemini agent (stdlib only) + tests
-apps/api           FastAPI service, SQLite storage (BUDGETAGENT_DB, default ~/.budgetagent/data.db) + tests
-apps/web           Next.js UI (plain CSS)
-adapters/hackathon the HackerRank Orchestrate entry (dataset-specific engine, evaluator); see its README
-examples, docs     sample data and notes
+backend/
+  app/            FastAPI routes and SQLite storage (BUDGETAGENT_DB, default ~/.budgetagent/data.db)
+  budgetagent/    engine: models, allocator, risk analysis, CSV import, Gemini agent (stdlib only)
+  tests/
+frontend/         Next.js UI (plain CSS), proxies /api to the backend
+examples/         sample CSV
+docs/             design notes
 ```
 
 ## Honest limits

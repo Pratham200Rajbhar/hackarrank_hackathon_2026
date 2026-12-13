@@ -1,11 +1,10 @@
-.PHONY: install test api web dev
+.PHONY: install test backend frontend
 install:
-	pip install -r apps/api/requirements.txt pytest
-	cd apps/web && npm install
+	pip install -r backend/requirements.txt
+	cd frontend && npm install
 test:
-	cd packages/core && PYTHONPATH=. python3 -m pytest -q tests
-	cd apps/api && python3 -m pytest -q tests
-api:
-	cd apps/api && uvicorn main:app --port 8000
-web:
-	cd apps/web && npm run build && npm start
+	cd backend && python3 -m pytest -q
+backend:
+	cd backend && uvicorn app.main:app --port 8000
+frontend:
+	cd frontend && npm run build && npm start

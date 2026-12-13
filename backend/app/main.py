@@ -7,7 +7,6 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "packages", "core"))
 from budgetagent import Settings, make_plan, parse_placements_csv, SAMPLE_CSV, TEMPLATE_CSV
 from budgetagent import agent, llm
 
