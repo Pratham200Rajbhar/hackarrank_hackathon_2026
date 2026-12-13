@@ -1,7 +1,9 @@
 from decimal import Decimal as D
 import pytest
-from budgetagent import Placement, Settings, make_plan, parse_placements_csv, SAMPLE_CSV
-from budgetagent.agent import verify
+from app.domain.models import Placement, Settings
+from app.services.allocator import make_plan
+from app.services.csv_import import parse_placements_csv, SAMPLE_CSV
+from app.services.agent import verify
 
 
 def P(name, spend, outs, bad=None, tot=None, **k): return Placement(name=name, spend=D(spend), outcomes=outs, guardrail_bad=bad, guardrail_total=tot, **k)

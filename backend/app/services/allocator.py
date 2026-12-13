@@ -2,8 +2,8 @@
 from __future__ import annotations
 from decimal import Decimal, ROUND_HALF_EVEN
 from fractions import Fraction
-from .models import Placement, Settings, Plan, OBJECTIVES
-from .analyze import analyze
+from app.domain.models import Placement, Settings, Plan, OBJECTIVES
+from app.services.analyzer import analyze
 
 CENT = Decimal("0.01")
 

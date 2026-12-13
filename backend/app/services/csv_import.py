@@ -2,7 +2,7 @@
 from __future__ import annotations
 import csv, io
 from decimal import Decimal, InvalidOperation
-from .models import Placement
+from app.domain.models import Placement
 
 COLUMNS = ["name", "group", "spend", "outcomes", "guardrail_bad", "guardrail_total", "max_spend", "group_cap", "eligible"]
 TEMPLATE_CSV = ",".join(COLUMNS) + "\n"

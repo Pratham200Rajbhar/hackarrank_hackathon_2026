@@ -24,9 +24,16 @@ Open http://localhost:3000, click **New analysis**, then **Load sample** to try 
 ## Layout
 ```
 backend/
-  app/            FastAPI routes and SQLite storage (BUDGETAGENT_DB, default ~/.budgetagent/data.db)
-  budgetagent/    engine: models, allocator, risk analysis, CSV import, Gemini agent (stdlib only)
-  tests/
+  app/
+    main.py         creates the FastAPI app
+    api/            router.py and routes/ (health, analyses)
+    core/           config (settings, env vars)
+    db/             session.py (SQLite connection), repository.py (all SQL)
+    schemas/        Pydantic request models
+    domain/         plain dataclasses (Placement, Settings, Plan)
+    services/       allocator, analyzer, csv_import, planning, agent, llm (the business logic)
+  tests/            unit tests for services + API tests
+  requirements.txt
 frontend/         Next.js UI (plain CSS), proxies /api to the backend
 examples/         sample CSV
 docs/             design notes

@@ -3,9 +3,9 @@ os.environ["BUDGETAGENT_DB"] = os.path.join(tempfile.mkdtemp(), "t.db")
 os.environ.pop("GEMINI_API_KEY", None)
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from fastapi.testclient import TestClient
-from app import main
+from app.main import app
 
-c = TestClient(main.app)
+c = TestClient(app)
 S = {"budget": 2000, "guardrail_pct": 5}
 
 
