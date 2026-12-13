@@ -1,23 +1,30 @@
 """Case planner: evidence -> decision -> structured plan (deterministic core)."""
-import math, re
+
+import math
+import re
 from fractions import Fraction
+
 from .engine import build_placements, meets
 from .parse import parse_request_text
-
-CITY_FIX = {}
 
 
 def fmt_ms(ms):
     s = ms / 1000.0
     m, sec = divmod(s, 60)
-    return f"{int(m):02d}:{sec:04.1f}".replace(".0", "") if abs(sec - round(sec)) < 1e-9 else f"{int(m):02d}:{sec:04.1f}"
+    return (
+        f"{int(m):02d}:{sec:04.1f}".replace(".0", "")
+        if abs(sec - round(sec)) < 1e-9
+        else f"{int(m):02d}:{sec:04.1f}"
+    )
 
 
 def sc_name(sc):
     return sc.get("region") or sc.get("country")
 
 
-STOP = set("the a an and or to of for use shipped creative wording visual copy video image version ad ads with that this".split())
+STOP = set(
+    "the a an and or to of for use shipped creative wording visual copy video image version ad ads with that this".split()
+)
 
 
 def stem(w):
@@ -45,33 +52,51 @@ class Planner:
         self.st = store
 
     # ------------------------------------------------------------------
-    def plan(self, req):
+    def plan(self, req, excluded=None):
         st = self.st
         T = parse_request_text(req)
         budget = float(req["budget_usd"])
         obj = req["objective"]
         if "zero live-mode misroutes" in req["question"]:
-            req = dict(req); req["_zero_metric"] = "live_mode_misrouting_rate"
+            req = dict(req)
+            req["_zero_metric"] = "live_mode_misrouting_rate"
         st.get_brief(req["campaign_id"])
         P = build_placements(st, req)
+        if excluded:
+            for p in P:
+                if f"{p.ad_id}@{p.scope_id}" in excluded:
+                    p.eligible_scope = False
         scopes = {s["scope_id"]: s for s in st.get_scopes(req["case_id"])}
         audit = None
         am = re.search(r"records (\d+) misroutes? among the (\d+) adjudicated", req["question"])
         if am:
-            WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
             tot = int(re.search(r"fixed (\d+)-checkout cohort", req["question"]).group(1))
-            adj = int(am.group(2)); a_mis = int(am.group(1))
+            adj = int(am.group(2))
+            a_mis = int(am.group(1))
             unres = tot - adj
             lang = "Spanish" if "Spanish" in req["question"] else ""
             for p in P:
                 sc_ = scopes[p.scope_id]
-                if p.sec_status == "pending" and p.eligible_scope and (not lang or "es" in (sc_["language"] or "")):
+                if (
+                    p.sec_status == "pending"
+                    and p.eligible_scope
+                    and (not lang or "es" in (sc_["language"] or ""))
+                ):
                     worst = a_mis + unres
                     lim = float(req["secondary_limit_pct"])
                     p.sec_num, p.sec_den, p.sec_status = worst, tot, "partial_window"
-                    audit = dict(ad=p.ad_id, scope=p.scope_id, best=100.0 * a_mis / tot, worst=100.0 * worst / tot, adjudicated=adj,
-                                 unresolved=unres, total=tot, adj_mis=a_mis, tolerate=max(0, math.floor(lim * tot / 100.0 + 1e-9) - a_mis),
-                                 passes=100.0 * worst / tot <= lim + 1e-9)
+                    audit = dict(
+                        ad=p.ad_id,
+                        scope=p.scope_id,
+                        best=100.0 * a_mis / tot,
+                        worst=100.0 * worst / tot,
+                        adjudicated=adj,
+                        unresolved=unres,
+                        total=tot,
+                        adj_mis=a_mis,
+                        tolerate=max(0, math.floor(lim * tot / 100.0 + 1e-9) - a_mis),
+                        passes=100.0 * worst / tot <= lim + 1e-9,
+                    )
         value = float(req["outcome_value_usd"]) if req["outcome_value_usd"] else None
         incent = float(req["incentive_cost_usd"]) if req["incentive_cost_usd"] else 0.0
         trace = {"tools": ["get_scopes", "get_deliveries", "outcome_reports", "secondary_report", "limits"]}
@@ -95,7 +120,7 @@ class Planner:
         mode = "rank"
         approval = None
         m = re.search(r"[Pp]lacement approval requires ([^.]*)\.", req["question"])
-        if m and not (T["block_mode"] or T["reservation_mode"]):
+        if excluded is None and m and not (T["block_mode"] or T["reservation_mode"]):
             phrase = m.group(1)
             ads_here = sorted({p.ad_id for p in P if p.eligible_scope})
             sc = {a: match_score(phrase, st.ads[a]) for a in ads_here}
@@ -108,13 +133,28 @@ class Planner:
         if "fixed booking options" in req["question"]:
             alloc, left, info = self.options_plan(req, P, scopes, budget)
             trace["options_info"] = info
-            return dict(req=req, T=T, P=P, scopes=scopes, alloc=alloc, left=left, mode="options", trace=trace,
-                        net_of=net_of, shared=shared, value=value, incent=incent, block_rows=[], approval=None)
-        chosen_reason = ""
+            return dict(
+                req=req,
+                T=T,
+                P=P,
+                scopes=scopes,
+                alloc=alloc,
+                left=left,
+                mode="options",
+                trace=trace,
+                net_of=net_of,
+                shared=shared,
+                value=value,
+                incent=incent,
+                block_rows=[],
+                approval=None,
+            )
         if T["block_mode"] or T["reservation_mode"]:
             mode = "block"
             alloc, left, info = self.block_plan(req, P, T, budget, obj, value, incent)
-            trace["block_info"] = [(r["p"].ad_id, r["p"].scope_id, r["price"], r["proj"], r["net"]) for r in info]
+            trace["block_info"] = [
+                (r["p"].ad_id, r["p"].scope_id, r["price"], r["proj"], r["net"]) for r in info
+            ]
             block_rows = info
         else:
             cand = []
@@ -123,7 +163,9 @@ class Planner:
                     continue
                 if approval and p.ad_id not in approval["approved"]:
                     continue
-                ok_sec = meets(p, req) is True or (audit and p.ad_id == audit["ad"] and p.scope_id == audit["scope"] and audit["passes"])
+                ok_sec = meets(p, req) is True or (
+                    audit and p.ad_id == audit["ad"] and p.scope_id == audit["scope"] and audit["passes"]
+                )
                 if not ok_sec or p.zero_mis in ("fail", "pending"):
                     continue
                 if not p.outcomes:
@@ -141,24 +183,43 @@ class Planner:
             cand.sort(key=lambda x: x[0])
             ranked = [p for _, p in cand]
             alloc, left = self.fill(ranked, budget, shared)
-        return dict(req=req, T=T, P=P, scopes=scopes, alloc=alloc, left=left, mode=mode, trace=trace,
-                    net_of=net_of, shared=shared, value=value, incent=incent, block_rows=block_rows, approval=approval, audit=audit)
+        return dict(
+            req=req,
+            T=T,
+            P=P,
+            scopes=scopes,
+            alloc=alloc,
+            left=left,
+            mode=mode,
+            trace=trace,
+            net_of=net_of,
+            shared=shared,
+            value=value,
+            incent=incent,
+            block_rows=block_rows,
+            approval=approval,
+            audit=audit,
+        )
 
     # ------------------------------------------------------------------
     def fill(self, ranked, budget, shared):
         left = float(budget)
-        scope_left, shared_left, out = {}, {}, []
+        scope_left, out = {}, []
         shared_total = [shared[1]] if shared else [0]
         for p in ranked:
             if left <= 1e-9:
                 break
-            sl = scope_left.setdefault(p.scope_id, p.scope_cap if p.scope_cap is not None else (1e18 if p.eligible_scope else 0.0))
+            sl = scope_left.setdefault(
+                p.scope_id, p.scope_cap if p.scope_cap is not None else (1e18 if p.eligible_scope else 0.0)
+            )
             room = min(left, sl, p.ad_cap if p.ad_cap is not None else 1e18)
             if shared and p.ad_id in shared[0]:
                 room = min(room, shared_total[0])
             if room <= 1e-9:
                 continue
-            out.append((p, room)); left -= room; scope_left[p.scope_id] = sl - room
+            out.append((p, room))
+            left -= room
+            scope_left[p.scope_id] = sl - room
             if shared and p.ad_id in shared[0]:
                 shared_total[0] -= room
         return out, left
@@ -166,7 +227,7 @@ class Planner:
     def block_plan(self, req, P, T, budget, obj, value, incent):
         """One indivisible signed block. price = signed ad limit; projection = floor(price/spend*outcomes)."""
         st, as_of = self.st, req["as_of"]
-        best, rows = None, []
+        rows = []
         for p in P:
             if not p.eligible_scope or p.ad_cap is None:
                 continue
@@ -178,11 +239,16 @@ class Planner:
             contrib = None
             if lim:
                 m = re.search(r"Contribution is \$([\d.]+)", lim["reason"])
-                if m: contrib = float(m.group(1))
+                if m:
+                    contrib = float(m.group(1))
             net = None
             if obj == "net_value" and contrib is not None:
                 net = proj * (contrib - incent) - price
-            ok = meets(p, req) is True and price <= budget + 1e-9 and (price <= (p.scope_cap if p.scope_cap is not None else 1e18) + 1e-9)
+            ok = (
+                meets(p, req) is True
+                and price <= budget + 1e-9
+                and (price <= (p.scope_cap if p.scope_cap is not None else 1e18) + 1e-9)
+            )
             rows.append(dict(p=p, price=price, proj=proj, net=net, contrib=contrib, ok=ok))
         okrows = [r for r in rows if r["ok"]]
         if obj == "net_value":
@@ -200,17 +266,59 @@ class Planner:
         """Fixed, non-prorated booking options listed in the request text (e.g. Starbucks rollout)."""
         q = req["question"]
         opts = []
-        for m in re.finditer(r"([A-Z][\w\- ]*?): spend \$(\d+) on (ad_\d+) in ([A-Za-z ]+?) for (\d+) qualifying orders from (\d+) installs with (\d+) expected uninstalls?", q):
-            opts.append(dict(name=m.group(1).strip(), parts=[(m.group(3), m.group(4), float(m.group(2)), int(m.group(5)), int(m.group(7)), int(m.group(6)))]))
-        b = re.search(r"([A-Z][\w\- ]*?): spend \$(\d+) on (\w+) (ad_\d+) for (\d+) qualifying orders and \$(\d+) on (\w+) (ad_\d+) for (\d+)\. The bundle projects (\d+) uninstalls? from (\d+) \w+ installs and (\d+) from (\d+) \w+ installs", q)
+        for m in re.finditer(
+            r"([A-Z][\w\- ]*?): spend \$(\d+) on (ad_\d+) in ([A-Za-z ]+?) for (\d+) qualifying orders from (\d+) installs with (\d+) expected uninstalls?",
+            q,
+        ):
+            opts.append(
+                dict(
+                    name=m.group(1).strip(),
+                    parts=[
+                        (
+                            m.group(3),
+                            m.group(4),
+                            float(m.group(2)),
+                            int(m.group(5)),
+                            int(m.group(7)),
+                            int(m.group(6)),
+                        )
+                    ],
+                )
+            )
+        b = re.search(
+            r"([A-Z][\w\- ]*?): spend \$(\d+) on (\w+) (ad_\d+) for (\d+) qualifying orders and \$(\d+) on (\w+) (ad_\d+) for (\d+)\. The bundle projects (\d+) uninstalls? from (\d+) \w+ installs and (\d+) from (\d+) \w+ installs",
+            q,
+        )
         if b:
-            opts.append(dict(name=b.group(1).strip(), bundle=True, parts=[
-                (b.group(4), b.group(3), float(b.group(2)), int(b.group(5)), int(b.group(10)), int(b.group(11))),
-                (b.group(8), b.group(7), float(b.group(6)), int(b.group(9)), int(b.group(12)), int(b.group(13)))]))
+            opts.append(
+                dict(
+                    name=b.group(1).strip(),
+                    bundle=True,
+                    parts=[
+                        (
+                            b.group(4),
+                            b.group(3),
+                            float(b.group(2)),
+                            int(b.group(5)),
+                            int(b.group(10)),
+                            int(b.group(11)),
+                        ),
+                        (
+                            b.group(8),
+                            b.group(7),
+                            float(b.group(6)),
+                            int(b.group(9)),
+                            int(b.group(12)),
+                            int(b.group(13)),
+                        ),
+                    ],
+                )
+            )
         limit = float(req["secondary_limit_pct"])
         place = {}
         for p in P:
             place[(p.ad_id, sc_name(scopes[p.scope_id]))] = p
+
         def feasible(sel):
             spend, orders, un, ins = 0.0, 0, 0, 0
             per = {}
@@ -220,13 +328,17 @@ class Planner:
                     if pl is None or not pl.eligible_scope:
                         return None
                     per[(ad, city)] = per.get((ad, city), 0.0) + sp
-                    spend += sp; orders += ordn; un += u; ins += i
+                    spend += sp
+                    orders += ordn
+                    un += u
+                    ins += i
             for k, v in per.items():
                 if v > place[k].cap + 1e-9:
                     return None
             if spend > budget + 1e-9 or ins == 0 or 100.0 * un / ins > limit + 1e-9:
                 return None
             return dict(spend=spend, orders=orders, un=un, ins=ins, per=per)
+
         best, info = None, []
         n = len(opts)
         for mask in range(1, 1 << n):
@@ -240,4 +352,8 @@ class Planner:
         if not best:
             return [], budget, info
         alloc = [(place[k], v) for k, v in best[1]["per"].items()]
-        return alloc, budget - best[1]["spend"], dict(chosen=[o["name"] for o in best[0]], **best[1], options=info)
+        return (
+            alloc,
+            budget - best[1]["spend"],
+            dict(chosen=[o["name"] for o in best[0]], **best[1], options=info),
+        )

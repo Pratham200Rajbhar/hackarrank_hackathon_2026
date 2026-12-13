@@ -1,5 +1,9 @@
 """Evidence tools: every access is logged to a trace so the evaluator can audit retrieval."""
-import csv, os, re, sqlite3
+
+import csv
+import os
+import re
+import sqlite3
 from collections import defaultdict
 
 csv.field_size_limit(10**9)
@@ -8,8 +12,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 def find_dataset():
     """ORCH_DATASET, else ./dataset, else a dataset/ next to or above the code folder."""
-    cands = [os.environ.get("ORCH_DATASET"), os.path.join(os.getcwd(), "dataset"),
-             os.path.join(HERE, "..", "..", "dataset"), os.path.join(HERE, "..", "dataset"), os.path.join(HERE, "..", "..", "..", "dataset")]
+    cands = [
+        os.environ.get("ORCH_DATASET"),
+        os.path.join(os.getcwd(), "dataset"),
+        os.path.join(HERE, "..", "..", "dataset"),
+        os.path.join(HERE, "..", "dataset"),
+        os.path.join(HERE, "..", "..", "..", "dataset"),
+    ]
     for c in cands:
         if c and os.path.exists(os.path.join(c, "ads.sqlite")):
             return os.path.abspath(c)
@@ -26,14 +35,24 @@ def _db(name):
     return c
 
 
-TOOLS = ["get_brief", "get_scopes", "get_deliveries", "outcome_reports", "secondary_report", "limits",
-         "video_segments", "ab_for_delivery", "ab_test"]
+TOOLS = [
+    "get_brief",
+    "get_scopes",
+    "get_deliveries",
+    "outcome_reports",
+    "secondary_report",
+    "limits",
+    "video_segments",
+    "ab_for_delivery",
+    "ab_test",
+]
 
 
 class Store:
     def __getattribute__(self, name):
         attr = object.__getattribute__(self, name)
         if name in TOOLS and callable(attr):
+
             def traced(*a, **k):
                 res = attr(*a, **k)
                 try:
@@ -42,13 +61,25 @@ class Store:
                     n = 1 if res else 0
                 object.__getattribute__(self, "calls").append({"tool": name, "args": [x for x in a], "n": n})
                 return res
+
             return traced
         return attr
 
     def __init__(self):
         self.calls = []
-        self.db = {n: _db(n) for n in ["ads", "case_scopes", "delivery_report", "outcome_reports",
-                                       "secondary_reports", "ab_tests", "ad_limits", "video_segment_metrics"]}
+        self.db = {
+            n: _db(n)
+            for n in [
+                "ads",
+                "case_scopes",
+                "delivery_report",
+                "outcome_reports",
+                "secondary_reports",
+                "ab_tests",
+                "ad_limits",
+                "video_segment_metrics",
+            ]
+        }
         self.briefs = {}
         bd = os.path.join(DS, "campaign_briefs")
         for f in os.listdir(bd):
@@ -70,7 +101,9 @@ class Store:
         self._limits = defaultdict(list)
         for r in self.db["ad_limits"].execute("select * from ad_limits"):
             self._limits[r["scope_id"]].append(dict(r))
-        self._scopes = {r["scope_id"]: dict(r) for r in self.db["case_scopes"].execute("select * from case_scopes")}
+        self._scopes = {
+            r["scope_id"]: dict(r) for r in self.db["case_scopes"].execute("select * from case_scopes")
+        }
         self._case_scopes = defaultdict(list)
         for s in self._scopes.values():
             if s["case_id"]:
@@ -107,8 +140,11 @@ class Store:
             md = (r.get("measurement_definition") or "").lower()
             if r["reported_on"] <= as_of and "dashboard export" not in md and "rolling" not in md:
                 k = r["event"]
-                if k not in best or r["reported_on"] > best[k]["reported_on"] or (
-                        r["reported_on"] == best[k]["reported_on"] and r["count"] is not None):
+                if (
+                    k not in best
+                    or r["reported_on"] > best[k]["reported_on"]
+                    or (r["reported_on"] == best[k]["reported_on"] and r["count"] is not None)
+                ):
                     best[k] = r
         return best
 
@@ -124,14 +160,18 @@ class Store:
         """Latest limit per ad with effective_on <= as_of and reported_on <= as_of."""
         best = {}
         for r in self._limits.get(scope_id, []):
-            if r["effective_on"] <= as_of and r["reported_on"] <= as_of and "not approved" not in r["reason"].lower():
+            if (
+                r["effective_on"] <= as_of
+                and r["reported_on"] <= as_of
+                and "not approved" not in r["reason"].lower()
+            ):
                 k = r["ad_id"]
-                if k not in best or (r["effective_on"], r["limit_id"]) > (best[k]["effective_on"], best[k]["limit_id"]):
+                if k not in best or (r["effective_on"], r["limit_id"]) > (
+                    best[k]["effective_on"],
+                    best[k]["limit_id"],
+                ):
                     best[k] = r
         return best
-
-    def all_limits(self, scope_id):
-        return list(self._limits.get(scope_id, []))
 
     def video_segments(self, delivery_id, as_of=None):
         return [r for r in self._vseg.get(delivery_id, []) if as_of is None or r["reported_on"] <= as_of]

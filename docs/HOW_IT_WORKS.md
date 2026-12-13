@@ -4,8 +4,8 @@
 2. **Set the rules.** Budget, goal (lowest cost per outcome, most outcomes, highest net value) and an optional safety limit such as "refund rate at or below 5%".
 3. **The engine builds the plan** (`backend/app/services/allocator.py`). It drops anything ineligible, unreported, unsettled or over the safety limit, ranks the rest by cost per outcome (or net value), and fills the budget cheapest-first while respecting each cap and each group's shared cap.
 4. **The analyzer lists risks** (`analyzer.py`): thin data, scaling far past your history, safety rates that are statistically uncertain, ties, cheaper options held back by unsettled data. These set the confidence level.
-5. **Optional AI check** (`agent.py`). Gemini proposes its own split; code re-verifies budget, caps, eligibility and the limit. The AI can disagree but never changes the plan. Numbers in its summary that are not in your data are flagged.
-6. **You decide.** Approve or reject with a note, download the plan as CSV. Everything is saved locally in SQLite.
+5. **Campaign strategy** (`agent.py`). With explicit consent, Gemini interprets client restrictions and the attached image. Python simulates the strategy and checks budget, placement caps and eligibility. A separate Gemini request reviews the proposed plan before it is saved.
+6. **View results.** Download a CSV, or adjust the settings and run another analysis. Previous results remain in local history.
 
 ## Screenshots
 | | |

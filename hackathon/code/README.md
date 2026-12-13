@@ -1,21 +1,28 @@
 # Are the Campaigns Working? — campaign-budget agent + evaluator
 
-A deterministic, evidence-first agent that turns each marketing request into a funding plan (which ads, which
-scopes, how many dollars), with metrics, creative/test recommendations, citations and a rationale. A separate,
-independent evaluator audits every plan.
+## Running the agent
 
-## Run it
+From the workspace root, `make setup` installs the dependencies. For a standalone copy, install `requirements.txt` with Python 3.12. Run from this directory with the dataset in `../dataset/` or set `ORCH_DATASET`. Use FFmpeg with JPEG encoding support for the visual planner.
 
 ```bash
-# Python 3.10+ (tested on 3.13). No third-party packages are needed to run the agent or the evaluator.
-python3 main.py                 # writes ./output.csv (500 plans) + hackathon/solution/traces/run_traces.jsonl + hackathon/solution/evaluation/usage_report.md
-python3 evaluation/main.py      # writes hackathon/solution/evaluation/evaluation.md (one verdict per case + 37-sample regression)
+python main.py
+python evaluation/main.py
 ```
 
-Both commands are run from the repository root and expect the kickoff inputs in `dataset/` (override with `ORCH_DATASET=/path`).
-`pytest` is optional (see `requirements.txt`). Nothing needs an API key.
+The first command reproduces the local baseline in `../output.csv`. It also writes traces and a usage report. The second evaluates that output. The offline sample regression uses the baseline in both modes.
 
-## How it works
+### Gemini mode
+
+Only when authorized to share campaign records and sampled media with Google, set `GEMINI_API_KEY` in the environment or the workspace's `backend/.env` and run `python main.py --gemini`. The same evaluator then checks this run. Both modes overwrite the same output paths. For a pilot, supply all four options `--requests`, `--out`, `--trace` and `--usage` to isolate its artifacts.
+
+1. Read cutoff-filtered performance, limits and brief. Gemini selects additional placements to inspect. Mandatory signed creative checks also trigger inspection.
+2. Decode images and sample eight frames per reported segment with FFmpeg. The model sees labeled contact sheets, not audio. Missing or short segments can limit accuracy.
+3. Gemini cites requirements and marks individual placements as meeting, failing or uncertain. The allocator removes blocked candidates and recalculates the split using the signed objective. A separate request to the same model audits the proposed decision. Two correction rounds are allowed. Failure stops the run.
+4. Python verifies IDs, requirement quotations, caps and budget. The output records creative observations, the proposed experiment and reasoning. The independent evaluator checks trace consistency and the submitted evidence. Neither model agreement nor a passing evaluator guarantees correct interpretation.
+
+Gemini results can vary. The default model is `gemini-3.5-flash-lite`. The cost estimate uses standard rates of $0.30 per million input and $2.50 per million output tokens. The default $5 threshold checks estimated spending before each call and can overshoot by one call. Adjust `LLM_MAX_COST_USD` and `GEMINI_RPM` for the account. For development, `--cache-dir .ai-cache` caches structured replies on disk by input, media, task, model and schema. Keep caches private and omit this option from a final run so usage represents the whole submission. Use a fresh output directory when comparing modes and exclude all secrets and caches from submission.
+
+## Offline baseline
 
 ```
 request ─► evidence tools ─► metrics engine ─► decision (allocator / block / option solver) ─► writers ─► output.csv
@@ -23,7 +30,7 @@ request ─► evidence tools ─► metrics engine ─► decision (allocator /
               └──────────────── trace ───────────────────────────────────────────────────────────┴─► evaluator re-derives everything
 ```
 
-* **Evidence tools** (`agent/data.py`, every call is logged to `hackathon/solution/traces/run_traces.jsonl`): `get_brief`, `get_scopes`,
+* **Evidence tools** (`agent/data.py`, every call is logged to `hackathon/code/traces/run_traces.jsonl`): `get_brief`, `get_scopes`,
   `get_deliveries`, `outcome_reports`, `secondary_report`, `limits`, `video_segments`, `ab_for_delivery`, `ab_test`.
   All dated queries take `as_of`: a report counts only if `reported_on <= as_of`; a report with `count`/`numerator = NULL`
   and a later `settles_on` is **pending**; ad limits count only if `effective_on <= as_of` and are not marked "not approved";
@@ -47,26 +54,9 @@ request ─► evidence tools ─► metrics engine ─► decision (allocator /
 * **Creative** : video ideas cite the segment with the highest CTA clicks per 100 playbacks (`video-segment_*`, timestamps measured from
   the start of the original video); copy ideas quote the exact opening line from the catalog; peer/reference extracts are assessed for
   comparability (goal, audience, placement, window, measurement definition) and used as idea sources, never as performance targets.
-* **Evaluator** (`hackathon/solution/evaluation/main.py`): independent of the agent's engine. For each case it checks Evidence (brief/scope read,
+* **Evaluator** (`hackathon/code/evaluation/main.py`): independent of the agent's engine. For each case it checks Evidence (brief/scope read,
   every query on the `as_of` cutoff, every citation exists and is not post-cutoff, funded placements backed by reports), Reasoning
   (all reported metrics recomputed from raw SQLite, A/B arms and spend, test cost arithmetic, video timestamps and quoted copy) and
   Decision (budget reconciles, scope eligible, caps respected, secondary limit met on settled data, no compliant room left idle without
   a stated rule). It also regression-tests the agent on the 37 sample requests against `sample_output.csv`.
   Negative tests (tampered plans) are caught: overspend, wrong metric, post-cutoff citation, missing brief, ineligible scope.
-
-## Reproducibility, models and cost
-
-The submitted run makes **no model calls**: it is deterministic and byte-for-byte reproducible from the same inputs
-(`usage_report.md` shows 0 calls, 0 tokens, $0). Creative understanding comes from catalog text, media file names and the
-video-segment table; image/video pixels are not read. Limitations: wording of rationales and test designs is templated, so it is
-precise but less fluent than a model-written plan, and copy edits are generic where the catalog alone cannot support a specific idea.
-An optional model layer could polish the narrative; it would have to log every call through `agent/usage.py` and is not part of the scored run.
-
-## Layout
-
-```
-hackathon/solution/main.py                 entry point (agent run)
-hackathon/solution/agent/                  data.py (tools) engine.py (metrics) parse.py plan.py (decisions) writer.py assemble.py benchmark.py usage.py
-hackathon/solution/evaluation/main.py      independent evaluator   evaluation.md   usage_report.md
-hackathon/solution/traces/run_traces.jsonl one scored agent trace per case (tool calls, funded placements, special decisions)
-```

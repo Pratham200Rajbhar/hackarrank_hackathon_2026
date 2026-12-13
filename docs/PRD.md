@@ -8,13 +8,13 @@ Marketing teams split a fixed budget across ads, creatives and markets using res
 ## 2. Product
 A web app where a user uploads their own campaign results, states a budget, a goal and a safety limit, and receives a budget plan that is **checkable line by line**: what to fund, how much, why anything was left out, and what could make the plan wrong.
 
-**Principle: code decides, the model advises.** All money and rule decisions are deterministic. An optional LLM gives a second opinion that cannot change the plan.
+**Principle** — Gemini interprets campaign requirements and selects a strategy. Python enforces spend and metric limits.
 
 ## 3. Users
 | User | Need |
 |---|---|
 | Performance marketer | A defensible split of next month's budget in minutes |
-| Marketing/finance approver | See the evidence and risks, approve or reject with a note |
+| Marketing analyst | See the evidence and risks, download the results |
 | Analyst | Reproducible results from a CSV, exportable plan |
 
 ## 4. Goals and non-goals
@@ -22,7 +22,7 @@ A web app where a user uploads their own campaign results, states a budget, a go
 - Upload CSV, get a plan in under 10 seconds for up to a few thousand rows.
 - Never fund data that is unreported, unsettled, ineligible or over the safety limit.
 - Explain every exclusion and every risk in plain language.
-- Work fully offline from any LLM; AI check is optional.
+- Offer a local CSV baseline and an explicitly authorized Gemini planning mode.
 
 **Non-goals (v0.1)**
 - Live connections to ad platforms; automatic spending of budget.
@@ -38,8 +38,8 @@ A web app where a user uploads their own campaign results, states a budget, a go
 | F4 | Rules: skip ineligible, unreported, zero-outcome, unsettled or limit-failing rows; respect per-row caps and shared group caps; exact arithmetic on the safety limit | Done |
 | F5 | Risks: thin data, scaling beyond history, statistically uncertain safety rate (Wilson interval), ties, cheaper options held by unsettled data; confidence high/medium/low | Done |
 | F6 | "Not funded, and why" list | Done |
-| F7 | Optional AI check: model proposes its own split; code verifies; verdict and summary shown; unsupported numbers flagged | Done |
-| F8 | Approve or reject with a note; history list; delete | Done |
+| F7 | Gemini planning from a brief and optional creative, verified against the original constraints | Done |
+| F8 | View results, revisit history and delete analyses | Done |
 | F9 | Download plan as CSV | Done |
 | F10 | Rerun an analysis after data settles (edit CSV, compare with previous plan) | Planned |
 | F11 | Authentication and per-user data | Planned |
@@ -48,15 +48,14 @@ A web app where a user uploads their own campaign results, states a budget, a go
 
 ## 6. Non-functional requirements
 - **Correctness:** money in `Decimal` with half-even cents; safety limit compared with `Fraction`; the model's output is never used without verification.
-- **Privacy:** data stays in a local SQLite file; nothing is sent out unless `GEMINI_API_KEY` is set and the user clicks the AI check.
-- **Reliability:** invalid input returns HTTP 422 with readable messages, never a crash; the plan does not depend on the LLM.
+- **Privacy** — Campaign data remains local until the user authorizes sending it to Gemini for an analysis.
+- **Reliability** — Return 422 for invalid inputs. Report Gemini failures without silently replacing an AI plan with a local baseline.
 - **Maintainability:** layered backend, unit and API tests, CI on every push.
 
 ## 7. Success metrics
-- Time from upload to approved plan (target: under 5 minutes).
-- Share of plans where a human changes nothing before approving.
-- Rule violations in approved plans: target 0.
-- AI check: share of proposals that pass verification (diagnostic, not a goal).
+- Time from upload to completed analysis (target: under 5 minutes).
+- Rule violations in completed analysiss: target 0.
+- Track the share of strategies that pass review and compare their results with the baseline.
 
 ## 8. Risks and open questions
 - **Flat cost assumption** can overstate results at scale. Mitigated by scaling warnings; fixed properly by response curves (F13).

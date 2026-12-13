@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+
 from app.api.routes import analyses, health
 
 api_router = APIRouter(prefix="/api")
